@@ -15,10 +15,10 @@ app = FastAPI(
     version="2.0.0"
 )
 
-# Enable CORS for frontend local development
+# Enable CORS for frontend local development and cloud deployments (Vercel, Render)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Adjust for production security compliance
+    allow_origin_regex=r"https?://.*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

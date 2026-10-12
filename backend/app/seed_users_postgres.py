@@ -10,11 +10,24 @@ def seed_100_users(db: Session):
         # Dataset already loaded
         return
         
-    json_path = "../cert_real_users_dataset.json"
-    if not os.path.exists(json_path):
-        json_path = "mock_users_dataset.json"
-        
-    if not os.path.exists(json_path):
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.abspath(os.path.join(base_dir, "..", "..", "cert_real_users_dataset.json")),
+        os.path.abspath(os.path.join(base_dir, "..", "..", "mock_users_dataset.json")),
+        os.path.abspath(os.path.join(base_dir, "..", "cert_real_users_dataset.json")),
+        os.path.abspath(os.path.join(base_dir, "..", "mock_users_dataset.json")),
+        "cert_real_users_dataset.json",
+        "mock_users_dataset.json",
+        "../cert_real_users_dataset.json",
+        "../mock_users_dataset.json"
+    ]
+    json_path = None
+    for p in candidates:
+        if os.path.exists(p):
+            json_path = p
+            break
+
+    if not json_path:
         return
         
     with open(json_path, "r") as f:
