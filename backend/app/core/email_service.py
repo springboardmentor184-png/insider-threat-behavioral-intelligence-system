@@ -1,6 +1,9 @@
 import os
+import json
 import logging
 import smtplib
+import urllib.request
+import urllib.error
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from dotenv import load_dotenv
@@ -10,13 +13,111 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# Configurable SMTP settings via environment variables
+# Configurable email settings via environment variables
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com").strip()
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "security-alerts@company.com").strip()
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@company.com").strip()
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").strip().rstrip("/")
+
+# HTTPS Email APIs (recommended on Render Free Tier where outbound SMTP ports are blocked)
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+BREVO_FROM_EMAIL = os.getenv("BREVO_FROM_EMAIL", "").strip() or SMTP_USER
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+RESEND_FROM = os.getenv("RESEND_FROM", "InsiderThreat.AI <onboarding@resend.dev>").strip()
+
+
+def _send_via_http_or_smtp(target_email: str, subject: str, html_content: str, cc_email: str = None):
+    """
+    Sends email using HTTPS API (Brevo/Resend, works on Render Free Tier) when configured,
+    otherwise falls back to SMTP with a 10s timeout so requests never hang.
+    """
+    # 1. Brevo HTTPS API (free tier supports sending to any recipient after verifying sender)
+    if BREVO_API_KEY:
+        try:
+            payload = {
+                "sender": {"name": "InsiderThreat.AI", "email": BREVO_FROM_EMAIL},
+                "to": [{"email": target_email}],
+                "subject": subject,
+                "htmlContent": html_content,
+            }
+            req = urllib.request.Request(
+                "https://api.brevo.com/v3/smtp/email",
+                data=json.dumps(payload).encode("utf-8"),
+                method="POST",
+                headers={
+                    "api-key": BREVO_API_KEY,
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                print(f"[OK] Email delivered via Brevo API ({resp.status}) to {target_email}")
+                return True, f"Email delivered via Brevo API to {target_email}"
+        except urllib.error.HTTPError as ex:
+            body = ex.read().decode("utf-8", errors="ignore")[:300]
+            print(f"[WARN] Brevo API HTTP Error {ex.code}: {body}")
+            return False, f"Brevo API failed ({ex.code}): {body}"
+        except Exception as ex:
+            print(f"[WARN] Brevo API Error: {ex}")
+            return False, f"Brevo API failed: {str(ex)}"
+
+    # 2. Resend HTTPS API
+    if RESEND_API_KEY:
+        try:
+            payload = {
+                "from": RESEND_FROM,
+                "to": [target_email],
+                "subject": subject,
+                "html": html_content,
+            }
+            req = urllib.request.Request(
+                "https://api.resend.com/emails",
+                data=json.dumps(payload).encode("utf-8"),
+                method="POST",
+                headers={
+                    "Authorization": f"Bearer {RESEND_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                print(f"[OK] Email delivered via Resend API ({resp.status}) to {target_email}")
+                return True, f"Email delivered via Resend API to {target_email}"
+        except urllib.error.HTTPError as ex:
+            body = ex.read().decode("utf-8", errors="ignore")[:300]
+            print(f"[WARN] Resend API HTTP Error {ex.code}: {body}")
+            return False, f"Resend API failed ({ex.code}): {body}"
+        except Exception as ex:
+            print(f"[WARN] Resend API Error: {ex}")
+            return False, f"Resend API failed: {str(ex)}"
+
+    # 3. SMTP fallback (with 10s timeout so Render free-tier port blocks don't hang requests)
+    if SMTP_PASSWORD:
+        try:
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = subject
+            msg["From"] = SMTP_USER
+            msg["To"] = target_email
+            recipients = [target_email]
+            if cc_email and cc_email.lower() != target_email.lower():
+                msg["Cc"] = cc_email
+                recipients.append(cc_email)
+            msg.attach(MIMEText(html_content, "html"))
+
+            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=10) as server:
+                server.starttls()
+                server.login(SMTP_USER, SMTP_PASSWORD)
+                server.sendmail(SMTP_USER, recipients, msg.as_string())
+            print(f"[OK] Email successfully delivered via SMTP to {target_email}")
+            return True, f"Email delivered via SMTP to {target_email}"
+        except Exception as ex:
+            print(f"[WARN] SMTP Delivery Warning (Logged in System): {ex}")
+            return False, f"SMTP delivery failed: {str(ex)}"
+
+    # 4. Development / Simulation mode
+    print(f"[INFO] Email dispatched via simulation mode for {target_email} (No email credentials set).")
+    return True, f"Dev simulation mode: Dispatched to server console for {target_email}"
 
 def send_critical_risk_email(
     employee_name: str,
@@ -126,28 +227,7 @@ def send_critical_risk_email(
     print(f"Employee  : {employee_name} ({employee_code}) | Score: {risk_score}/100")
     print(f"=================================================================\n")
 
-    # If SMTP credentials provided, dispatch via SMTP
-    if SMTP_PASSWORD:
-        try:
-            msg = MIMEMultipart("alternative")
-            msg["Subject"] = subject
-            msg["From"] = SMTP_USER
-            msg["To"] = target_admin
-            msg.attach(MIMEText(html_content, "html"))
-
-            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
-                server.starttls()
-                server.login(SMTP_USER, SMTP_PASSWORD)
-                server.sendmail(SMTP_USER, target_admin, msg.as_string())
-            print(f"[OK] Email successfully delivered via SMTP to {target_admin}")
-            return True, f"Email delivered via SMTP to {target_admin}"
-        except Exception as ex:
-            print(f"[WARN] SMTP Delivery Warning (Logged in System): {ex}")
-            return False, f"SMTP delivery failed: {str(ex)}"
-    else:
-        # Development / Simulation mode: Successfully logged & recorded
-        print(f"[INFO] Critical Risk Email dispatched to {target_admin} (SMTP Credentials not set).")
-        return True, f"Dev simulation mode: Dispatched to server console for {target_admin}"
+    return _send_via_http_or_smtp(target_admin, subject, html_content)
 
 def send_password_reset_email(
     target_email: str,
@@ -212,26 +292,7 @@ def send_password_reset_email(
     print(f"Reset Link: {full_reset_url}")
     print(f"=================================================================\n")
 
-    if SMTP_PASSWORD:
-        try:
-            msg = MIMEMultipart("alternative")
-            msg["Subject"] = subject
-            msg["From"] = SMTP_USER
-            msg["To"] = target_email
-            msg.attach(MIMEText(html_content, "html"))
-
-            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
-                server.starttls()
-                server.login(SMTP_USER, SMTP_PASSWORD)
-                server.sendmail(SMTP_USER, target_email, msg.as_string())
-            print(f"[OK] Reset email successfully delivered via SMTP to {target_email}")
-            return True, f"Password reset email delivered via SMTP to {target_email}"
-        except Exception as ex:
-            print(f"[WARN] SMTP Reset Email Warning: {ex}")
-            return False, f"SMTP delivery failed: {str(ex)}"
-    else:
-        print(f"[INFO] Password reset link generated for {target_email}: {full_reset_url}")
-        return True, f"Dev simulation mode: Dispatched to server console for {target_email}"
+    return _send_via_http_or_smtp(target_email, subject, html_content)
 
 def send_otp_email(
     target_email: str,
@@ -287,30 +348,4 @@ def send_otp_email(
     print(f"Subject   : {subject}")
     print(f"=================================================================\n")
 
-    if SMTP_PASSWORD:
-        try:
-            msg = MIMEMultipart("alternative")
-            msg["Subject"] = subject
-            msg["From"] = SMTP_USER
-            msg["To"] = target_email
-            
-            # Send copy to primary operator email for testing visibility across all accounts
-            recipients = [target_email]
-            if target_email.lower() != SMTP_USER.lower():
-                msg["Cc"] = SMTP_USER
-                recipients.append(SMTP_USER)
-
-            msg.attach(MIMEText(html_content, "html"))
-
-            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
-                server.starttls()
-                server.login(SMTP_USER, SMTP_PASSWORD)
-                server.sendmail(SMTP_USER, recipients, msg.as_string())
-            print(f"[OK] 6-Digit OTP email successfully delivered via SMTP to {target_email}")
-            return True, f"OTP email delivered via SMTP to {target_email}"
-        except Exception as ex:
-            print(f"[WARN] SMTP OTP Email Delivery Warning: {ex}")
-            return False, f"SMTP delivery failed: {str(ex)}"
-    else:
-        print(f"[INFO] 6-Digit OTP dispatched via simulation mode for {target_email}")
-        return True, f"Dev simulation mode: Dispatched to server console for {target_email}"
+    return _send_via_http_or_smtp(target_email, subject, html_content)
