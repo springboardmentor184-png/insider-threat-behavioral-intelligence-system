@@ -1,12 +1,10 @@
 import axios from "axios";
 
-// Backend URL from Vercel environment variables
+// New Render backend URL
 const BACKEND_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  "https://insider-threat-backend-x8m2.onrender.com"
-)
-  .trim()
-  .replace(/\/+$/, "");
+  import.meta.env.VITE_API_BASE_URL?.trim() ||
+  "https://insider-threat-behavioral-intelligence-780r.onrender.com"
+).replace(/\/+$/, "");
 
 // Automatically handle /api prefix
 const API_BASE_URL = BACKEND_URL.endsWith("/api")
@@ -117,7 +115,7 @@ api.interceptors.response.use(
 
         return api(originalRequest);
       } catch (refreshError) {
-        // Clear session only when refresh credentials are rejected
+        // Clear session when refresh credentials are rejected
         if ([400, 401, 403].includes(refreshError.response?.status)) {
           clearSession();
         }
