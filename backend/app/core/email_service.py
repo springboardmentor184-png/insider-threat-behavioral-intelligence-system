@@ -1,8 +1,10 @@
 import os
 import json
+import base64
 import logging
 import smtplib
 import urllib.request
+import urllib.parse
 import urllib.error
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -21,7 +23,10 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").replace(" ", "").strip()
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@company.com").strip()
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").strip().rstrip("/")
 
-# HTTPS Email APIs (recommended on Render Free Tier where outbound SMTP ports are blocked)
+# HTTPS Email APIs (required on Render Free Tier where outbound SMTP ports are blocked)
+GMAIL_CLIENT_ID = os.getenv("GMAIL_CLIENT_ID", "").strip()
+GMAIL_CLIENT_SECRET = os.getenv("GMAIL_CLIENT_SECRET", "").strip()
+GMAIL_REFRESH_TOKEN = os.getenv("GMAIL_REFRESH_TOKEN", "").strip()
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
 BREVO_FROM_EMAIL = os.getenv("BREVO_FROM_EMAIL", "").strip() or SMTP_USER
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
@@ -30,9 +35,55 @@ RESEND_FROM = os.getenv("RESEND_FROM", "InsiderThreat.AI <onboarding@resend.dev>
 
 def _send_via_http_or_smtp(target_email: str, subject: str, html_content: str, cc_email: str = None):
     """
-    Sends email using HTTPS API (Brevo/Resend, works on Render Free Tier) when configured,
+    Sends email using HTTPS API (Gmail API / Brevo / Resend, works on Render Free Tier) when configured,
     otherwise falls back to SMTP with a 10s timeout so requests never hang.
     """
+    # 0. Official Gmail REST API over HTTPS (port 443 — works on Render Free Tier)
+    if GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN:
+        try:
+            token_data = urllib.parse.urlencode({
+                "client_id": GMAIL_CLIENT_ID,
+                "client_secret": GMAIL_CLIENT_SECRET,
+                "refresh_token": GMAIL_REFRESH_TOKEN,
+                "grant_type": "refresh_token",
+            }).encode("utf-8")
+            token_req = urllib.request.Request(
+                "https://oauth2.googleapis.com/token",
+                data=token_data,
+                method="POST",
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            with urllib.request.urlopen(token_req, timeout=10) as token_resp:
+                access_token = json.loads(token_resp.read().decode("utf-8"))["access_token"]
+
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = subject
+            if SMTP_USER:
+                msg["From"] = SMTP_USER
+            msg["To"] = target_email
+            msg.attach(MIMEText(html_content, "html"))
+            raw_message = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+
+            send_req = urllib.request.Request(
+                "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                data=json.dumps({"raw": raw_message}).encode("utf-8"),
+                method="POST",
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "Content-Type": "application/json",
+                },
+            )
+            with urllib.request.urlopen(send_req, timeout=10) as resp:
+                print(f"[OK] Email delivered via Gmail API HTTPS ({resp.status}) to {target_email}")
+                return True, f"Email delivered via Gmail API to {target_email}"
+        except urllib.error.HTTPError as ex:
+            body = ex.read().decode("utf-8", errors="ignore")[:300]
+            print(f"[WARN] Gmail API HTTP Error {ex.code}: {body}")
+            return False, f"Gmail API failed ({ex.code}): {body}"
+        except Exception as ex:
+            print(f"[WARN] Gmail API Error: {ex}")
+            return False, f"Gmail API failed: {str(ex)}"
+
     # 1. Brevo HTTPS API (free tier supports sending to any recipient after verifying sender)
     if BREVO_API_KEY:
         try:
