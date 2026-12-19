@@ -18,7 +18,10 @@ app = FastAPI(
 )
 
 # Use exact origins without paths or trailing slashes.
-default_origins = ["https://insider-threat-behavioral-intellige.vercel.app"]
+default_origins = [
+    "https://insider-threat-behavioral-intellige.vercel.app",
+    "https://insider-threat-behavioral-intellige-orcin.vercel.app",
+]
 frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
 if frontend_url and frontend_url not in default_origins:
     default_origins.append(frontend_url)
