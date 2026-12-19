@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com").strip()
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "security-alerts@company.com").strip()
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").replace(" ", "").strip()
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@company.com").strip()
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").strip().rstrip("/")
 
@@ -105,10 +105,17 @@ def _send_via_http_or_smtp(target_email: str, subject: str, html_content: str, c
                 recipients.append(cc_email)
             msg.attach(MIMEText(html_content, "html"))
 
-            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=10) as server:
-                server.starttls()
-                server.login(SMTP_USER, SMTP_PASSWORD)
-                server.sendmail(SMTP_USER, recipients, msg.as_string())
+            if SMTP_PORT == 465:
+                with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT, timeout=10) as server:
+                    server.login(SMTP_USER, SMTP_PASSWORD)
+                    server.sendmail(SMTP_USER, recipients, msg.as_string())
+            else:
+                with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=10) as server:
+                    server.ehlo()
+                    server.starttls()
+                    server.ehlo()
+                    server.login(SMTP_USER, SMTP_PASSWORD)
+                    server.sendmail(SMTP_USER, recipients, msg.as_string())
             print(f"[OK] Email successfully delivered via SMTP to {target_email}")
             return True, f"Email delivered via SMTP to {target_email}"
         except Exception as ex:
