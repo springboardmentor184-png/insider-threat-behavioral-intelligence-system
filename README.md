@@ -1,9 +1,24 @@
 # 🛡️ Insider Threat Behavioral Intelligence System (UEBA)
 
-[![System Status](https://img.shields.io/badge/Milestones%201%2C%202%2C%203-Completed%20%26%20Verified-brightgreen.svg)]()
-[![Backend](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11-blue.svg)]()
-[![Frontend](https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite-purple.svg)]()
-[![ML Model](https://img.shields.io/badge/ML-IsolationForest%20UEBA-orange.svg)]()
+[![System Status](https://img.shields.io/badge/Milestones%201%2C%202%2C%203-Completed%20%26%20Verified-brightgreen.svg)](https://insider-threat-behavioral-intellige-orcin.vercel.app)
+[![Backend](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11-blue.svg)](https://insider-threat-behavioral-intelligence-780r.onrender.com/docs)
+[![Frontend](https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite-purple.svg)](https://insider-threat-behavioral-intellige-orcin.vercel.app)
+[![ML Model](https://img.shields.io/badge/ML-IsolationForest%20UEBA-orange.svg)](https://github.com/Venkatnama/insider-threat-behavioral-intelligence-system)
+
+---
+
+## 🌐 Live Deployment
+
+| Service | Platform | Live URL |
+| :--- | :--- | :--- |
+| **Frontend Web App** | Vercel | [insider-threat-behavioral-intellige-orcin.vercel.app](https://insider-threat-behavioral-intellige-orcin.vercel.app) |
+| **Backend API** | Render | [insider-threat-behavioral-intelligence-780r.onrender.com](https://insider-threat-behavioral-intelligence-780r.onrender.com) |
+| **API Docs (Swagger UI)** | Render | [insider-threat-behavioral-intelligence-780r.onrender.com/docs](https://insider-threat-behavioral-intelligence-780r.onrender.com/docs) |
+| **Health Check** | Render | [insider-threat-behavioral-intelligence-780r.onrender.com/health](https://insider-threat-behavioral-intelligence-780r.onrender.com/health) |
+| **Database** | Render PostgreSQL | Managed PostgreSQL (`DATABASE_URL` env var) |
+| **Source Code** | GitHub | [Venkatnama/insider-threat-behavioral-intelligence-system](https://github.com/Venkatnama/insider-threat-behavioral-intelligence-system) |
+
+> **Note:** The backend runs on Render's free tier, so the first request after inactivity may take 30–60 seconds to wake up.
 
 ---
 
@@ -212,7 +227,8 @@ insider-threat-system/
    ```bash
    uvicorn app.main:app --port 8000 --reload
    ```
-   FastAPI Documentation: **`http://localhost:8000/docs`**
+   FastAPI Documentation (Local): **`http://localhost:8000/docs`**
+   FastAPI Documentation (Live): **[https://insider-threat-behavioral-intelligence-780r.onrender.com/docs](https://insider-threat-behavioral-intelligence-780r.onrender.com/docs)**
 
 ---
 
@@ -232,7 +248,8 @@ insider-threat-system/
    ```bash
    npm run dev -- --port 3000
    ```
-   Application UI: **`http://localhost:3000`**
+   Application UI (Local): **`http://localhost:3000`**
+   Application UI (Live): **[https://insider-threat-behavioral-intellige-orcin.vercel.app](https://insider-threat-behavioral-intellige-orcin.vercel.app)**
 
 ---
 
