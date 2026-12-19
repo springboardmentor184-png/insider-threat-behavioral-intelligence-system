@@ -6,13 +6,15 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     DATABASE_URL: str = "sqlite:///./insider_threat.db"
+    FRONTEND_URL: str = "http://localhost:3000"
+    CORS_ORIGINS: str = ""
 
-    # SMTP Email Configuration
+    # SMTP Email Configuration (provide via environment variables / .env)
     SMTP_SERVER: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
-    SMTP_USER: str = "venkatsainama995@gmail.com"
-    SMTP_PASSWORD: str = "gpxftntzjnmitxaz"
-    ADMIN_EMAIL: str = "venkatsainama995@gmail.com"
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    ADMIN_EMAIL: str = ""
 
     class Config:
         env_file = ".env"

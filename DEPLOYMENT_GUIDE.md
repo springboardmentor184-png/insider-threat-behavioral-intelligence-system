@@ -141,9 +141,9 @@ The backend configuration is stored in `backend/.env`:
 | `DATABASE_URL` | Relational Database URI | `sqlite:///./insider_threat.db` |
 | `SMTP_SERVER` | Mail server host | `smtp.gmail.com` |
 | `SMTP_PORT` | TLS Port | `587` |
-| `SMTP_USER` | Email address for alerts | `venkatsainama995@gmail.com` |
-| `SMTP_PASSWORD` | Google App Password | `sutw yhex uuqi ogcu` |
-| `ADMIN_EMAIL` | SOC Admin recipient email | `venkatsainama995@gmail.com` |
+| `SMTP_USER` | Email address for alerts | `your-email@gmail.com` |
+| `SMTP_PASSWORD` | Google App Password | `<your-16-char-app-password>` |
+| `ADMIN_EMAIL` | SOC Admin recipient email | `admin@company.com` |
 
 ---
 

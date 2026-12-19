@@ -16,6 +16,7 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "security-alerts@company.com").strip()
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@company.com").strip()
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").strip().rstrip("/")
 
 def send_critical_risk_email(
     employee_name: str,
@@ -107,7 +108,7 @@ def send_critical_risk_email(
                 </div>
 
                 <div style="text-align: center; margin-top: 22px;">
-                    <a href="http://localhost:3000/investigations" class="btn">Open SOC Threat Investigation Case</a>
+                    <a href="{FRONTEND_URL}/investigations" class="btn">Open SOC Threat Investigation Case</a>
                 </div>
             </div>
             <div class="footer">
@@ -156,7 +157,7 @@ def send_password_reset_email(
     """
     Sends an automated HTML Password Reset Email to the user with a direct reset link.
     """
-    full_reset_url = f"http://localhost:3000{reset_link}"
+    full_reset_url = f"{FRONTEND_URL}{reset_link}"
     subject = "[InsiderThreat.AI] Password Reset Request"
 
     html_content = f"""
